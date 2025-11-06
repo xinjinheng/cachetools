@@ -10,6 +10,47 @@ __all__ = (
     "TTLCache",
     "cached",
     "cachedmethod",
+    # Dynamic cache capacity adjustment
+    "DynamicLRUCache",
+    "DynamicLFUCache",
+    "DynamicTTLCache",
+    # Transactional cache operations
+    "TransactionalLRUCache",
+    "TransactionalLFUCache",
+    "TransactionalTTLCache",
+    "IsolationLevel",
+    # Layered cache architecture
+    "LayeredCache",
+    "LayeredCacheBuilder",
+    "MemoryCacheLayer",
+    "DiskCacheLayer",
+    "DistributedCacheLayer",
+    # Key optimization and conflict prevention
+    "StaticKeyAnalyzer",
+    "SmartKeyGenerator",
+    "KeyConflictDetector",
+    "KeyOptimizationSuggestor",
+    "OptimizedLRUCache",
+    "OptimizedLFUCache",
+    "OptimizedTTLCache",
+    "optimized_hashkey",
+    "optimized_methodkey",
+    # Adaptive synchronization
+    "DataSourceFeature",
+    "SyncStrategy",
+    "WriteThroughStrategy",
+    "PassiveInvalidationStrategy",
+    "ScheduledSyncStrategy",
+    "SyncStrategyEngine",
+    "ChangeCaptureModule",
+    "SyncDelayMonitor",
+    "AdaptiveSyncLRUCache",
+    "AdaptiveSyncLFUCache",
+    "AdaptiveSyncTTLCache",
+    "DataSourceInterface",
+    "UpdateFrequency",
+    "QueryCost",
+    "ConsistencyLevel",
 )
 
 __version__ = "6.2.1"
@@ -710,3 +751,59 @@ def cachedmethod(cache, key=keys.methodkey, lock=None, condition=None):
         return _wrapper(method, cache, key, lock, condition)
 
     return decorator
+
+# Import dynamic cache capacity adjustment features
+from .dynamic import (
+    DynamicLRUCache,
+    DynamicLFUCache,
+    DynamicTTLCache
+)
+
+# Import transactional cache features
+from .transaction import (
+    TransactionalLRUCache,
+    TransactionalLFUCache,
+    TransactionalTTLCache,
+    IsolationLevel
+)
+
+# Import layered cache features
+from .layered import (
+    LayeredCache,
+    LayeredCacheBuilder,
+    MemoryCacheLayer,
+    DiskCacheLayer,
+    DistributedCacheLayer
+)
+
+# Import key optimization features
+from .key_optimization import (
+    StaticKeyAnalyzer,
+    SmartKeyGenerator,
+    KeyConflictDetector,
+    KeyOptimizationSuggestor,
+    OptimizedLRUCache,
+    OptimizedLFUCache,
+    OptimizedTTLCache,
+    optimized_hashkey,
+    optimized_methodkey
+)
+
+# Import adaptive synchronization features
+from .adaptive_sync import (
+    DataSourceFeature,
+    SyncStrategy,
+    WriteThroughStrategy,
+    PassiveInvalidationStrategy,
+    ScheduledSyncStrategy,
+    SyncStrategyEngine,
+    ChangeCaptureModule,
+    SyncDelayMonitor,
+    AdaptiveSyncLRUCache,
+    AdaptiveSyncLFUCache,
+    AdaptiveSyncTTLCache,
+    DataSourceInterface,
+    UpdateFrequency,
+    QueryCost,
+    ConsistencyLevel
+)
