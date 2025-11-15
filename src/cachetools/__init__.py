@@ -10,6 +10,17 @@ __all__ = (
     "TTLCache",
     "cached",
     "cachedmethod",
+    "SmartCacheMixin",
+    "SmartLRUCache",
+    "SmartLFUCache",
+    "SmartTTLCache",
+    "PredictiveModel",
+    "SimpleARIMAModel",
+    "ResourceMonitor",
+    "AdaptiveScheduler",
+    "TransactionalCacheMixin",
+    "Transaction",
+    "HardwareDetector",
 )
 
 __version__ = "6.2.1"
@@ -22,6 +33,30 @@ import random
 import time
 
 from . import keys
+from . import smart
+
+# Smart cache components
+SmartCacheMixin = smart.SmartCacheMixin
+PredictiveModel = smart.PredictiveModel
+SimpleARIMAModel = smart.SimpleARIMAModel
+ResourceMonitor = smart.ResourceMonitor
+AdaptiveScheduler = smart.AdaptiveScheduler
+TransactionalCacheMixin = smart.TransactionalCacheMixin
+Transaction = smart.Transaction
+HardwareDetector = smart.HardwareDetector
+
+# Define smart cache classes here to avoid circular imports
+class SmartLRUCache(SmartCacheMixin, LRUCache):
+    """Smart LRU cache with predictive preloading and adaptive scheduling."""
+    pass
+
+class SmartLFUCache(SmartCacheMixin, LFUCache):
+    """Smart LFU cache with predictive preloading and adaptive scheduling."""
+    pass
+
+class SmartTTLCache(SmartCacheMixin, TTLCache):
+    """Smart TTL cache with predictive preloading and adaptive scheduling."""
+    pass
 
 
 class _DefaultSize:
