@@ -8,6 +8,7 @@ __all__ = (
     "RRCache",
     "TLRUCache",
     "TTLCache",
+    "PriorityHybridCache",
     "cached",
     "cachedmethod",
 )
@@ -321,6 +322,166 @@ class RRCache(Cache):
             return (key, self.pop(key))
 
 
+class PriorityHybridCache(Cache):
+    """Priority-based hybrid cache combining LRU and LFU algorithms."""
+
+    def __init__(self, maxsize, getsizeof=None, 
+                 lru_weight=0.6, lfu_weight=0.4, 
+                 decay_factor=0.8, decay_interval=1800):
+        super().__init__(maxsize, getsizeof)
+        
+        # Validate weights
+        if lru_weight + lfu_weight != 1.0:
+            raise ValueError("lru_weight and lfu_weight must sum to 1.0")
+            
+        # Cache configuration
+        self.lru_weight = lru_weight
+        self.lfu_weight = lfu_weight
+        self.decay_factor = decay_factor
+        self.decay_interval = decay_interval  # seconds
+        
+        # Cache metadata
+        self.access_times = dict()  # key -> last access timestamp
+        self.access_counts = dict()  # key -> access frequency
+        self.priorities = dict()     # key -> priority (1-10)
+        self.last_decay_time = time.time()
+        
+        # Statistics
+        self.hits = 0
+        self.misses = 0
+        self.lru_evictions = 0
+        self.lfu_evictions = 0
+        
+    def __getitem__(self, key, cache_getitem=Cache.__getitem__):
+        # Perform decay if needed
+        self._decay_heat()
+        
+        try:
+            value = cache_getitem(self, key)
+            self.hits += 1
+            
+            # Update access metadata
+            self.access_times[key] = time.time()
+            self.access_counts[key] = self.access_counts.get(key, 0) + 1
+            
+            return value
+        except KeyError:
+            self.misses += 1
+            raise
+
+    def __setitem__(self, key, value, cache_setitem=Cache.__setitem__):
+        # Perform decay if needed
+        self._decay_heat()
+        
+        cache_setitem(self, key, value)
+        
+        # Initialize metadata if not exists
+        if key not in self.access_times:
+            self.access_times[key] = time.time()
+            self.access_counts[key] = 1
+            self.priorities[key] = 5  # default priority
+
+    def __delitem__(self, key, cache_delitem=Cache.__delitem__):
+        cache_delitem(self, key)
+        
+        # Clean up metadata
+        for d in [self.access_times, self.access_counts, self.priorities]:
+            if key in d:
+                del d[key]
+
+    def popitem(self):
+        """Remove and return the `(key, value)` pair based on priority and weighted LRU+LFU."""
+        if not self:
+            raise KeyError("%s is empty" % type(self).__name__) from None
+        
+        # Perform decay if needed
+        self._decay_heat()
+        
+        # Group keys by priority
+        priority_groups = collections.defaultdict(list)
+        for key in self:
+            priority_groups[self.priorities[key]].append(key)
+        
+        # Find lowest priority group
+        lowest_priority = min(priority_groups.keys())
+        candidates = priority_groups[lowest_priority]
+        
+        # Calculate weighted score for each candidate
+        current_time = time.time()
+        max_time = max(self.access_times[k] for k in candidates)
+        max_count = max(self.access_counts[k] for k in candidates)
+        
+        def get_score(key):
+            lru_score = (current_time - self.access_times[key]) / max_time if max_time > 0 else 0
+            lfu_score = 1 - (self.access_counts[key] / max_count) if max_count > 0 else 0
+            return self.lru_weight * lru_score + self.lfu_weight * lfu_score
+        
+        # Find candidate with highest score (worst priority + weighted LRU/LFU)
+        evict_key = max(candidates, key=get_score)
+        
+        # Update eviction statistics
+        # Determine which algorithm contributed more
+        lru_score = (current_time - self.access_times[evict_key]) / max_time if max_time > 0 else 0
+        lfu_score = 1 - (self.access_counts[evict_key] / max_count) if max_count > 0 else 0
+        if lru_score > lfu_score:
+            self.lru_evictions += 1
+        else:
+            self.lfu_evictions += 1
+        
+        return (evict_key, self.pop(evict_key))
+
+    def set_priority(self, key, priority):
+        """Set the priority of a cache item. Priority ranges from 1 (lowest) to 10 (highest)."""
+        if not (1 <= priority <= 10):
+            raise ValueError("priority must be between 1 and 10")
+        if key not in self:
+            raise KeyError(key)
+        self.priorities[key] = priority
+
+    def snapshot(self):
+        """Return a snapshot of the cache state and statistics."""
+        # Group keys by priority
+        priority_counts = collections.Counter(self.priorities.values())
+        
+        # Fill in missing priorities
+        for p in range(1, 11):
+            if p not in priority_counts:
+                priority_counts[p] = 0
+        
+        # Calculate hit rate
+        total_requests = self.hits + self.misses
+        hit_rate = self.hits / total_requests if total_requests > 0 else 0.0
+        
+        return {
+            "maxsize": self.maxsize,
+            "currsize": self.currsize,
+            "num_items": len(self),
+            "hit_rate": hit_rate,
+            "hits": self.hits,
+            "misses": self.misses,
+            "priority_counts": dict(sorted(priority_counts.items())),
+            "lru_evictions": self.lru_evictions,
+            "lfu_evictions": self.lfu_evictions,
+            "lru_weight": self.lru_weight,
+            "lfu_weight": self.lfu_weight,
+            "last_decay_time": self.last_decay_time
+        }
+
+    def _decay_heat(self):
+        """Decay access counts for all items if decay interval has passed."""
+        current_time = time.time()
+        if current_time - self.last_decay_time >= self.decay_interval:
+            # Apply decay to all access counts
+            for key in self.access_counts:
+                self.access_counts[key] *= self.decay_factor
+                # Ensure count doesn't go below 1
+                if self.access_counts[key] < 1:
+                    self.access_counts[key] = 1
+            
+            # Update last decay time
+            self.last_decay_time = current_time
+
+
 class _TimedCache(Cache):
     """Base class for time aware cache implementations."""
 
@@ -561,7 +722,7 @@ class TLRUCache(_TimedCache):
 
     def __getitem__(self, key, cache_getitem=Cache.__getitem__):
         try:
-            item = self.__getitem(key)
+            item = self._get_item(key)
         except KeyError:
             expired = False
         else:
@@ -581,7 +742,7 @@ class TLRUCache(_TimedCache):
         # removing an existing item would break the heap structure, so
         # only mark it as removed for now
         try:
-            self.__getitem(key).removed = True
+            self._get_item(key).removed = True
         except KeyError:
             pass
         self.__items[key] = item = TLRUCache._Item(key, expires)
@@ -602,6 +763,10 @@ class TLRUCache(_TimedCache):
             with self.timer as time:
                 if time < curr.expires and not curr.removed:
                     yield curr.key
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        self.expire(self.timer())
 
     @property
     def ttu(self):
@@ -646,10 +811,13 @@ class TLRUCache(_TimedCache):
             else:
                 return (key, self.pop(key))
 
-    def __getitem(self, key):
+    def _get_item(self, key):
         value = self.__items[key]
         self.__items.move_to_end(key)
         return value
+
+    def __missing__(self, key):
+        raise KeyError(key)
 
 
 _CacheInfo = collections.namedtuple(
