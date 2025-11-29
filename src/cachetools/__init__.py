@@ -657,7 +657,7 @@ _CacheInfo = collections.namedtuple(
 )
 
 
-def cached(cache, key=keys.hashkey, lock=None, condition=None, info=False):
+def cached(cache, key=keys.hashkey, lock=None, condition=None, info=False, cache_exceptions=None, exception_ttl=None, retry=0, retry_delay=0, retry_exceptions=None, retry_backoff=1.0):
     """Decorator to wrap a function with a memoizing callable that saves
     results in a cache.
 
@@ -692,14 +692,14 @@ def cached(cache, key=keys.hashkey, lock=None, condition=None, info=False):
                 def make_info(hits, misses):
                     return _CacheInfo(hits, misses, 0, 0)
 
-            return _wrapper(func, cache, key, lock, condition, info=make_info)
+            return _wrapper(func, cache, key, lock, condition, info=make_info, cache_exceptions=cache_exceptions, exception_ttl=exception_ttl, retry=retry, retry_delay=retry_delay, retry_exceptions=retry_exceptions, retry_backoff=retry_backoff)
         else:
-            return _wrapper(func, cache, key, lock, condition)
+            return _wrapper(func, cache, key, lock, condition, cache_exceptions=cache_exceptions, exception_ttl=exception_ttl, retry=retry, retry_delay=retry_delay, retry_exceptions=retry_exceptions, retry_backoff=retry_backoff)
 
     return decorator
 
 
-def cachedmethod(cache, key=keys.methodkey, lock=None, condition=None):
+def cachedmethod(cache, key=keys.methodkey, lock=None, condition=None, cache_exceptions=None, exception_ttl=None, retry=0, retry_delay=0, retry_exceptions=None, retry_backoff=1.0):
     """Decorator to wrap a class or instance method with a memoizing
     callable that saves results in a cache.
 
@@ -707,6 +707,6 @@ def cachedmethod(cache, key=keys.methodkey, lock=None, condition=None):
     from ._cachedmethod import _wrapper
 
     def decorator(method):
-        return _wrapper(method, cache, key, lock, condition)
+        return _wrapper(method, cache, key, lock, condition, cache_exceptions=cache_exceptions, exception_ttl=exception_ttl, retry=retry, retry_delay=retry_delay, retry_exceptions=retry_exceptions, retry_backoff=retry_backoff)
 
     return decorator
